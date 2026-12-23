@@ -31,6 +31,7 @@ import {
   TokenTwillightFilter
 } from './shaders.js'
 import { MTACombatTracker } from "./combat-tracker.js";
+import { StorytellerScreen } from "./storyteller-screen.js";
 
 /* -------------------------------------------- */
 /*  Foundry VTT Initialization                  */
@@ -284,7 +285,8 @@ Hooks.once("ready", function () {
   }
   // -------------------------------------
   window.COFD = {
-    DiceRollerDialogue
+    DiceRollerDialogue,
+    StorytellerScreen
   }
 
 
@@ -502,19 +504,35 @@ Hooks.on("renderChatInput", (chatApp, elements) => {
   }
   if (!root) return;
 
-  if (root.querySelector(".cofd-d10-roller")) return;
+  if (!root.querySelector(".cofd-d10-roller")) {
+    const btn = document.createElement("button");
+    btn.classList.add("ui-control", "icon", "cofd-d10-roller");
+    btn.setAttribute("data-tooltip", "Dice Roller");
+    btn.setAttribute("data-tooltip-direction", "DOWN");
 
-  const btn = document.createElement("button");
-  btn.classList.add("ui-control", "icon", "cofd-d10-roller");
-  btn.setAttribute("data-tooltip", "Dice Roller");
-  btn.setAttribute("data-tooltip-direction", "DOWN");
+    btn.addEventListener("click", (event) => {
+      event.preventDefault();
+      let diceRoller = new DiceRollerDialogue({});
+      diceRoller.render(true);
+    });
+    root.appendChild(btn);
+  }
 
-  btn.addEventListener("click", (event) => {
-    event.preventDefault();
-    let diceRoller = new DiceRollerDialogue({});
-    diceRoller.render(true);
-  });
-  root.appendChild(btn);
+  // The Storyteller Screen opens from a second button beside the dice roller.
+  if (StorytellerScreen.canOpen() && !root.querySelector(".vtr-screen-open")) {
+    const screenBtn = document.createElement("button");
+    screenBtn.type = "button";
+    screenBtn.classList.add("ui-control", "icon", "fa-solid", "fa-book-open", "vtr-screen-open");
+    screenBtn.setAttribute("data-tooltip", "Storyteller Screen");
+    screenBtn.setAttribute("data-tooltip-direction", "DOWN");
+    screenBtn.setAttribute("aria-label", "Storyteller Screen");
+
+    screenBtn.addEventListener("click", (event) => {
+      event.preventDefault();
+      StorytellerScreen.open();
+    });
+    root.appendChild(screenBtn);
+  }
 });
 
 /** Render coloured borders around characters based on their type */

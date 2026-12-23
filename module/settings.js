@@ -1,6 +1,7 @@
 import {
   TokenHealthColorSettingsDialogue
 } from "./dialogue-tokenHealthColorSettings.js";
+import { StorytellerScreen } from "./storyteller-screen.js";
 export const registerSystemSettings = function () {
 
   game.settings.register("vampire-the-requiem-2e", "owodAttributeOrdering", {
@@ -153,7 +154,64 @@ export const registerSystemSettings = function () {
     type: Boolean
   });
 
+  /** Storyteller Screen */
+
+  game.settings.register("vampire-the-requiem-2e", "storytellerScreenAccess", {
+    name: "Storyteller Screen: who can open it",
+    hint: "The Storyteller Screen opens from the book button under the chat box. Players never see its Coterie board, which is for the Storyteller only.",
+    scope: "world",
+    config: true,
+    default: "all",
+    type: String,
+    choices: {
+      "all": "Storyteller and players (players do not see the Coterie board)",
+      "gm": "Storyteller only"
+    },
+    requiresReload: true
+  });
+
+  game.settings.register("vampire-the-requiem-2e", "storytellerScreenRules", {
+    name: "Storyteller Screen: rule text file",
+    hint: "The written rules are not part of this system. Pick your own rule text file here: the “storyteller-screen-rules.json” written by the Storyteller Screen app (“Export rule text for Foundry”), uploaded wherever you keep your private files. Left empty, the screen shows only the system's Conditions, weapons and armor, and your Coterie.",
+    scope: "world",
+    config: true,
+    default: "",
+    type: String,
+    filePicker: "text",
+    onChange: () => StorytellerScreen.reload({ rules: true })
+  });
+
+  game.settings.register("vampire-the-requiem-2e", "storytellerScreenPdf", {
+    name: "Storyteller Screen: your rulebook (optional)",
+    hint: "Pick your own PDF of the rulebook, and the page references on the screen (“Rulebook p. 172”) become links that open it at that page in a new tab.",
+    scope: "world",
+    config: true,
+    default: "",
+    type: String,
+    filePicker: "text",
+    onChange: () => StorytellerScreen.reload()
+  });
+
   /** Not visible */
+
+  // The characters on the Storyteller Screen's Coterie board (Actor ids).
+  game.settings.register("vampire-the-requiem-2e", "storytellerScreenCoterie", {
+    name: "Storyteller Screen: the coterie",
+    scope: "world",
+    config: false,
+    type: Array,
+    default: [],
+    onChange: () => StorytellerScreen.reload()
+  });
+
+  // What each user had open on the Storyteller Screen: board, theme, pins, recent, folds, dice.
+  game.settings.register("vampire-the-requiem-2e", "storytellerScreenState", {
+    name: "Storyteller Screen: what was open",
+    scope: "client",
+    config: false,
+    type: Object,
+    default: {}
+  });
 
   /**
  * Track the system version upon which point a migration was last applied
