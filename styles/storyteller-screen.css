@@ -392,6 +392,7 @@ button.ui-control.vtr-screen-open {
 .vtr-screen .vs-card-foot .vs-more-flag { color: var(--vs-text-soft); font-size: inherit; padding: 2px 0; text-decoration: underline dotted; text-decoration-color: var(--vs-line-strong); text-underline-offset: 3px; }
 .vtr-screen .vs-card-foot .vs-more-flag:hover { color: var(--vs-text); text-decoration-color: var(--vs-accent); }
 .vtr-screen .vs-card-foot .vs-pg { margin-left: auto; }
+.vtr-screen .vs-card-foot .vs-show-flag { margin-left: 6px; }
 
 /* glance budget: board cards never grow past this; the tray shows the rest */
 .vtr-screen .vs-card .vs-blocks { max-height: 24em; overflow: hidden; }
@@ -542,7 +543,15 @@ button.ui-control.vtr-screen-open {
 .vtr-screen .vs-tcard-meta .vs-where:hover { color: var(--vs-text); text-decoration-color: var(--vs-accent); }
 .vtr-screen .vs-tcard-meta .vs-where.is-plain { cursor: default; text-decoration: none; }
 .vtr-screen .vs-tcard-meta .vs-where.is-plain:hover { color: inherit; }
-.vtr-screen .vs-tcard-meta .vs-acts { margin-left: auto; display: flex; gap: 1px; margin-right: -6px; }
+.vtr-screen .vs-tcard-meta .vs-acts { margin-left: auto; display: flex; align-items: center; gap: 1px; margin-right: -6px; flex: none; }
+.vtr-screen .vs-tcard-meta .vs-where { min-width: 0; }
+.vtr-screen .vs-showbtn {
+  display: inline-flex; align-items: center; gap: 5px; margin-right: 4px; padding: 2px 9px 2px 7px;
+  background: var(--vs-surface-2); border: 1px solid var(--vs-line-strong); border-radius: 99px;
+  color: var(--vs-text-soft); font-size: calc(var(--vs-fs) * 0.76); font-weight: 600; line-height: 1.4; white-space: nowrap;
+}
+.vtr-screen .vs-showbtn:hover { background: var(--vs-surface-3); border-color: var(--vs-muted); color: var(--vs-text); }
+.vtr-screen .vs-showbtn svg { width: 13px; height: 13px; }
 .vtr-screen .vs-tcard h3 { font-size: calc(var(--vs-fs) * 1.2); font-weight: 700; line-height: 1.2; margin-bottom: 6px; cursor: default; }
 .vtr-screen .vs-tcard h3[data-fold] { cursor: pointer; }
 .vtr-screen .vs-tcard .vs-lead { font-size: calc(var(--vs-fs) * 1); }
@@ -620,3 +629,57 @@ button.ui-control.vtr-screen-open {
   .vtr-screen .vs-board { scroll-behavior: auto; }
   .vtr-screen .vs-dice-faces.is-fresh .vs-die { animation: none; }
 }
+
+/* ---------- A card shown to the table in the chat ----------
+   The tray card again, on its own in a chat message: the root's window
+   layout is switched off and the type is a size smaller. */
+.vtr-screen.vs-chat {
+  --vs-fs: 0.875rem;
+  display: block; flex: none; width: auto; height: auto; overflow: visible;
+  background: none;
+  user-select: text;
+}
+.vtr-screen.vs-chat .vs-tcard { padding: 9px 11px 10px; }
+.vtr-screen.vs-chat .vs-tcard h3 { font-size: calc(var(--vs-fs) * 1.16); }
+/* chat messages can come with their own ideas about headings, lists,
+   paragraphs and tables: the card keeps its own */
+.vtr-screen.vs-chat .vs-tcard h3 { margin: 0 0 6px; padding: 0; border: 0; color: inherit; font-family: inherit; font-weight: 700; line-height: 1.2; text-shadow: none; }
+.vtr-screen.vs-chat .vs-tcard :is(ul, ol) { list-style: none; margin: 0; padding-left: 0; }
+.vtr-screen.vs-chat .vs-tcard p { margin-top: 0; margin-bottom: 0; }
+.vtr-screen.vs-chat .vs-tcard p.vs-lead { margin-bottom: 7px; }
+.vtr-screen.vs-chat .vs-tcard .vs-blocks > * + p { margin-top: 7px; }
+.vtr-screen.vs-chat .vs-tcard table { margin: 0; border: 0; background: none; }
+.vtr-screen.vs-chat .vs-tcard :is(th, td) { background: none; border-top: 0; border-left: 0; border-right: 0; }
+.vtr-screen.vs-chat .vs-tcard-meta .vs-where { cursor: default; }
+.vtr-screen.vs-chat .vs-chat-foot {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px;
+  margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--vs-line);
+  color: var(--vs-muted); font-size: calc(var(--vs-fs) * 0.8);
+}
+/* the deeper layer of a card, folded away until someone opens it */
+.vtr-screen.vs-chat .vs-chat-more > summary {
+  display: flex; align-items: center; gap: 7px; list-style: none;
+  margin-top: 10px; padding: 4px 9px;
+  background: var(--vs-surface-2); border: 1px solid var(--vs-line-strong); border-radius: 6px;
+  color: var(--vs-text-soft); font-size: calc(var(--vs-fs) * 0.84); font-weight: 600; cursor: pointer;
+}
+.vtr-screen.vs-chat .vs-chat-more > summary::-webkit-details-marker { display: none; }
+.vtr-screen.vs-chat .vs-chat-more > summary::before { content: "›"; color: var(--vs-accent); font-size: 1.25em; line-height: 1; transition: transform 0.12s; }
+.vtr-screen.vs-chat .vs-chat-more[open] > summary::before { transform: rotate(90deg); }
+.vtr-screen.vs-chat .vs-chat-more > summary:hover { border-color: var(--vs-muted); color: var(--vs-text); }
+.vtr-screen.vs-chat .vs-chat-more .vs-more { margin-top: 9px; padding-top: 0; border-top: 0; }
+.vtr-screen.vs-chat .vs-chat-item { display: inline-flex; align-items: center; gap: 6px; }
+.vtr-screen.vs-chat .vs-chat-item > i { font-style: normal; font-size: 0.86em; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--vs-faint); }
+.vtr-screen.vs-chat .vs-chat-open { margin-left: auto; color: var(--vs-text-soft); white-space: nowrap; text-decoration: underline dotted; text-decoration-color: var(--vs-line-strong); text-underline-offset: 3px; }
+.vtr-screen.vs-chat .vs-chat-open:hover { color: var(--vs-text); text-decoration-color: var(--vs-accent); }
+/* Foundry's own link to the Item behind the card: click to open, drag onto a sheet */
+.vtr-screen.vs-chat a.content-link {
+  display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px;
+  background: var(--vs-surface-3); border: 1px solid var(--vs-line-strong); border-radius: 6px;
+  color: var(--vs-text); font-weight: 600; line-height: 1.5; white-space: nowrap;
+}
+.vtr-screen.vs-chat a.content-link:hover { border-color: var(--vs-muted); }
+.vtr-screen.vs-chat a.content-link i { margin: 0; color: var(--vs-muted); }
+/* for someone who may not open the screen, the links are plain text */
+.vtr-screen.vs-chat.is-inert a.vs-xref { text-decoration: none; cursor: text; pointer-events: none; }
+.vtr-screen.vs-chat.is-inert .vs-chat-open { display: none; }

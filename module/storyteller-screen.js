@@ -108,11 +108,23 @@ export class StorytellerScreen extends foundry.applications.api.ApplicationV2 {
     }
     const app = StorytellerScreen._instance;
     /* opened to be used: the keyboard goes straight to the screen */
-    app.render({ force: true }).then(() => {
+    app._vsOpening = app.render({ force: true }).then(() => {
       app.bringToFront?.();
       if (!app._vsRoot?.contains(document.activeElement)) app._vsRoot?.focus({ preventScroll: true });
     });
     return app;
+  }
+
+  /** Open the screen with one entry in its tray: what a card shown in the chat does when it is clicked. */
+  static async show(id) {
+    const app = StorytellerScreen.open();
+    if (!app) return;
+    await app._vsOpening;
+    await app._vsReady;
+    const view = app._vsView;
+    if (!view) return;
+    if (view.has(id)) view.open(id);
+    else ui.notifications?.warn("That card is not on your Storyteller Screen.");
   }
 
   /** Something the screen shows has changed: read it again and redraw. */
@@ -129,7 +141,7 @@ export class StorytellerScreen extends foundry.applications.api.ApplicationV2 {
       this._vsRoot.tabIndex = -1;
       this._vsView = mountScreen(this._vsRoot);
       this._vsListen();
-      loadData().then(() => this._vsView?.refresh());
+      this._vsReady = loadData().then(() => this._vsView?.refresh());
     }
     return this._vsRoot;
   }
@@ -209,6 +221,7 @@ function mountScreen(root) {
     d10: '<svg class="vs-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 3.5 9.5 6.5 20h11l3-10.5L12 2.5z"/><path d="M3.5 9.5h17M12 2.5 9 9.5 12 20l3-10.5-3-7"/></svg>',
     moon: '<svg class="vs-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.500 10.500z"/></svg>',
     sun: '<svg class="vs-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3 7 7M17 17l1.7 1.7M18.7 5.3 17 7M7 17l-1.7 1.7"/></svg>',
+    chat: '<svg class="vs-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11h-9l-5 4v-4H4V5z"/></svg>',
     open: '<svg class="vs-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9"/><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>',
     people: '<svg class="vs-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.200-5.500 6.500-5.500s5.900 1.900 6.500 5.500"/><path d="M16 4.800a3.500 3.500 0 0 1 0 6.400M18.500 14.900c1.700.8 2.700 2.500 3 5.100"/></svg>'
   };
@@ -419,6 +432,7 @@ function mountScreen(root) {
       (hasBody ? '<div class="vs-blocks">' + blocks(e.body) + "</div>" : "") +
       '<div class="vs-card-foot"><button type="button" class="vs-more-flag" data-open="' + e.id + '" title="Read the full entry in the tray">' +
       (e.more ? "More inside ›" : "Open ›") + "</button>" +
+      (canShow(e) ? '<button type="button" class="vs-more-flag vs-show-flag" data-show="' + e.id + '" title="' + SHOW_TIP + '">Show in chat</button>' : "") +
       '<span class="vs-pg">' + esc(sourceTag(e)) + "</span></div></div>" +
       "</article>";
   }
@@ -519,20 +533,25 @@ function mountScreen(root) {
     return '<a class="vs-booklink" href="' + esc(href) + '" target="_blank" rel="noopener" title="Open your rulebook at this page">' + ICON.book + esc(label) + "</a>";
   }
 
-  /* what can be done with the Item or Actor behind an entry */
+  /* A card can be shown to the table in the chat, except the Coterie's:
+     what is on a character's sheet stays with the Storyteller. */
+  const SHOW_TIP = "Post this card in the chat, for everyone at the table";
+  function canShow(e) { return !!e && !e.actor && e.board !== "coterie"; }
+
+  /* what can be done with an entry, and with the Item or Actor behind it */
   function actionsHtml(e) {
     if (e.actor) {
       return '<div class="vs-itembar"><button type="button" class="vs-btn" data-actor-open="' + e.id + '">' + ICON.open + "Open the character sheet</button></div>";
     }
-    if (!e.uuid) return "";
-    let h = '<div class="vs-itembar"><button type="button" class="vs-btn" data-item-open="' + e.id + '" title="Open this ' + esc(kindLabel(e)) + ' as an Item">' + ICON.open + "Open item</button>";
-    const pcs = coterieActors();
+    let h = "";
+    if (e.uuid) h += '<button type="button" class="vs-btn" data-item-open="' + e.id + '" title="Open this ' + esc(kindLabel(e)) + ' as an Item">' + ICON.open + "Open item</button>";
+    const pcs = e.uuid ? coterieActors() : [];
     if (isGM && pcs.length) {
       h += '<span class="vs-give"><label>Give to <select data-give-to>' +
         pcs.map(a => '<option value="' + esc(a.id) + '"' + (a.id === state.giveTo ? " selected" : "") + ">" + esc(a.name) + "</option>").join("") +
         '</select></label><button type="button" class="vs-btn is-strong" data-give="' + e.id + '">Give</button></span>';
     }
-    return h + "</div>";
+    return h ? '<div class="vs-itembar">' + h + "</div>" : "";
   }
 
   /* full layer: everything about one entry, shown in the tray */
@@ -543,6 +562,8 @@ function mountScreen(root) {
       '<div class="vs-tcard-meta"><span class="vs-kindtag">' + esc(kindLabel(e)) + "</span>" +
       (b ? '<a class="vs-where" data-goto="' + esc(e.board + "::" + e.group) + '" title="Show on its board">' + esc(b.nav + " › " + e.group) + "</a>" : '<span class="vs-where is-plain">' + esc(e.group) + "</span>") +
       '<span class="vs-acts">' +
+      /* in the card's top line, so it is in view however long the card is */
+      (canShow(e) ? '<button type="button" class="vs-showbtn" data-show="' + e.id + '" title="' + SHOW_TIP + '">' + ICON.chat + "Show in chat</button>" : "") +
       (o.preview ? "" : '<button type="button" class="vs-iconbtn" data-fold="' + e.id + '" title="Collapse / expand" aria-label="Collapse or expand">' + ICON.fold + "</button>") +
       pinButton(e.id) +
       (o.preview ? '<button type="button" class="vs-iconbtn" data-close title="Close (Esc)" aria-label="Close">' + ICON.close + "</button>" : "") +
@@ -1307,6 +1328,51 @@ function mountScreen(root) {
   }
 
   /* ------------------------------------------------------------------
+     Showing a card to the table: the same card, posted in the chat
+     ------------------------------------------------------------------ */
+  /* The card as the tray shows it, in the night look, with its deeper
+     layer folded away so a long rule does not flood the chat. No icons
+     or buttons travel with it: the links in its text and the line at
+     its foot open the screen again (see the chat wiring at the end of
+     this file), and an entry with an Item behind it carries Foundry's
+     own link to that Item, which can be opened or dragged onto a sheet. */
+  function chatCardHtml(e) {
+    const b = boardById(e.board);
+    const source = e.page ? "Rulebook p. " + printedPage(e) : (e.ref && e.ref.label ? e.ref.label : "");
+    const item = e.uuid ? "@UUID[" + e.uuid + "]{" + String(e.title).replace(/[\[\]{}@]/g, "") + "}" : "";
+    return '<div class="vtr-screen vs-chat" data-theme="dark"><article class="vs-tcard fam-' + familyOf(e) + '">' +
+      '<div class="vs-tcard-meta"><span class="vs-kindtag">' + esc(kindLabel(e)) + "</span>" +
+      '<span class="vs-where is-plain">' + esc((b ? b.nav + " › " : "") + e.group) + "</span></div>" +
+      "<h3>" + esc(e.title) + dotsHtml(e) + "</h3>" +
+      '<p class="vs-lead">' + inline(e.summary) + "</p>" +
+      poolHtml(e.pool) + statsHtml(e) +
+      (e.body && e.body.length ? '<div class="vs-blocks">' + blocks(e.body) + "</div>" : "") +
+      (e.more && e.more.length ? '<details class="vs-chat-more"><summary>More inside</summary><div class="vs-blocks vs-more">' + blocks(e.more) + "</div></details>" : "") +
+      '<div class="vs-chat-foot">' +
+      (item ? '<span class="vs-chat-item"><i>Item</i>' + item + "</span>" : "") +
+      (source ? '<span class="vs-chat-source">' + esc(source) + "</span>" : "") +
+      '<a class="vs-chat-open" data-open="' + e.id + '">Open on the screen ›</a></div>' +
+      "</article></div>";
+  }
+
+  let showing = false;
+  async function showInChat(id) {
+    const e = reg.byId[id];
+    if (!canShow(e) || showing) return;
+    showing = true;
+    try {
+      /* always for the whole table, whatever the chat's own visibility is set to */
+      await ChatMessage.create({ author: game.user.id, speaker: { alias: game.user.name }, content: chatCardHtml(e) });
+      ui.notifications?.info(`Shown in chat: ${e.title}`);
+    } catch (err) {
+      console.error("Storyteller Screen: could not post a card in the chat.", err);
+      ui.notifications?.error("That card could not be posted in the chat.");
+    } finally {
+      showing = false;
+    }
+  }
+
+  /* ------------------------------------------------------------------
      Theme
      ------------------------------------------------------------------ */
   function renderTheme() {
@@ -1317,7 +1383,7 @@ function mountScreen(root) {
   /* ------------------------------------------------------------------
      Events
      ------------------------------------------------------------------ */
-  const ACTIONS = "[data-pin],[data-fold],[data-close],[data-clear-pins],[data-top],[data-foldall],[data-picker-toggle],[data-item-open],[data-actor-open],[data-give],[data-card],[data-goto],[data-rollcmd],[data-open],[data-board],[data-jump],[data-family],[data-roll],[data-again],[data-rote],[data-dice-toggle],[data-theme-toggle]";
+  const ACTIONS = "[data-pin],[data-fold],[data-close],[data-clear-pins],[data-top],[data-foldall],[data-picker-toggle],[data-item-open],[data-actor-open],[data-give],[data-show],[data-card],[data-goto],[data-rollcmd],[data-open],[data-board],[data-jump],[data-family],[data-roll],[data-again],[data-rote],[data-dice-toggle],[data-theme-toggle]";
 
   root.addEventListener("click", (ev) => {
     const t = ev.target.closest(ACTIONS);
@@ -1333,6 +1399,7 @@ function mountScreen(root) {
       const sel = t.closest(".vs-give")?.querySelector("select");
       if (sel?.value) { state.giveTo = sel.value; give(d.give, sel.value); }
     }
+    else if ("show" in d) { showInChat(d.show); }
     else if ("card" in d) {
       /* a folded card opens wherever it is clicked; an open one folds from its title bar */
       const isIn = t.classList.contains("is-folded");
@@ -1451,7 +1518,12 @@ function mountScreen(root) {
     if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "k") { ev.preventDefault(); ev.stopPropagation(); qEl.focus(); qEl.select(); return; }
     if (typing || ev.ctrlKey || ev.metaKey || ev.altKey) return;
 
-    if (ev.key === "Escape") { if (state.preview) { ev.preventDefault(); ev.stopPropagation(); closePreview(); } return; }
+    if (ev.key === "Escape") {
+      /* back to the board first, then close the card in view; only an Esc with nothing left to do is Foundry's */
+      if (state.query.trim()) { ev.preventDefault(); ev.stopPropagation(); clearSearch(true); }
+      else if (state.preview) { ev.preventDefault(); ev.stopPropagation(); closePreview(); }
+      return;
+    }
     if (ev.key === "/") { ev.preventDefault(); ev.stopPropagation(); qEl.focus(); qEl.select(); return; }
     if ((ev.key === "Enter" || ev.key === " ") && ev.target.classList && ev.target.classList.contains("vs-card")) {
       ev.preventDefault(); ev.stopPropagation(); setFold(ev.target.dataset.card, ev.target.classList.contains("is-folded")); return;
@@ -1540,5 +1612,26 @@ function mountScreen(root) {
   renderDice();
   renderHint();
 
-  return { refresh, destroy, state, search, open, setBoard, roll };
+  return { refresh, destroy, state, search, open, setBoard, roll, has: (id) => !!reg.byId[id], show: showInChat };
 }
+
+/* ------------------------------------------------------------------
+   Cards shown in the chat
+   A card posted with "Show in chat" is plain text and links. Clicking a
+   link in it, or the line at its foot, opens the screen at that entry.
+   Someone who may not open the screen gets the card without those links.
+   ------------------------------------------------------------------ */
+Hooks.on("renderChatMessageHTML", (message, html) => {
+  const el = html instanceof HTMLElement ? html : html?.[0];
+  if (!el?.querySelector || StorytellerScreen.canOpen()) return;
+  el.querySelectorAll(".vs-chat").forEach(card => card.classList.add("is-inert"));
+});
+
+Hooks.once("ready", () => {
+  document.addEventListener("click", (ev) => {
+    const link = ev.target?.closest?.(".vs-chat [data-open]");
+    if (!link || link.closest(".vs-chat.is-inert")) return;
+    ev.preventDefault();
+    StorytellerScreen.show(link.dataset.open);
+  });
+});
